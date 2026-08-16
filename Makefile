@@ -1,0 +1,87 @@
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+
+BACKEND := backend
+FRONTEND := frontend
+VENV := $(BACKEND)/.venv/bin
+
+.PHONY: help
+help: ## Show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+# --- setup --------------------------------------------------------------
+
+.PHONY: install
+install: ## Install backend and frontend dependencies
+	python3 -m venv $(BACKEND)/.venv
+	$(VENV)/pip install -q -e "$(BACKEND)[dev]"
+	cd $(FRONTEND) && npm install
+
+.PHONY: db
+db: ## Start local Postgres and create the test database
+	docker compose up -d
+	@until docker compose exec -T db pg_isready -U ticketing -q; do sleep 1; done
+	@docker compose exec -T db psql -U ticketing -d postgres \
+		-c "CREATE DATABASE ticketing_test;" 2>/dev/null || true
+
+.PHONY: migrate
+migrate: ## Apply database migrations
+	cd $(BACKEND) && .venv/bin/alembic upgrade head
+
+.PHONY: seed
+seed: ## Load demo categories, teams and users (local only)
+	cd $(BACKEND) && .venv/bin/python -m app.seed
+
+.PHONY: setup
+setup: install db migrate seed ## Full first-time setup
+
+# --- running ------------------------------------------------------------
+
+.PHONY: run-api
+run-api: ## Run the API on :8000
+	cd $(BACKEND) && .venv/bin/uvicorn app.main:app --reload
+
+.PHONY: run-web
+run-web: ## Run the frontend on :5173
+	cd $(FRONTEND) && npm run dev
+
+# --- quality ------------------------------------------------------------
+
+.PHONY: test
+test: test-backend test-frontend ## Run all tests
+
+.PHONY: test-backend
+test-backend: ## Run backend tests (needs `make db`)
+	cd $(BACKEND) && .venv/bin/pytest
+
+.PHONY: test-frontend
+test-frontend: ## Run frontend tests
+	cd $(FRONTEND) && npm test
+
+.PHONY: coverage
+coverage: ## Backend coverage report
+	cd $(BACKEND) && .venv/bin/pytest --cov=app
+
+.PHONY: lint
+lint: ## Lint everything
+	cd $(BACKEND) && .venv/bin/ruff check app tests alembic
+	cd $(BACKEND) && .venv/bin/ruff format --check app tests alembic
+	cd $(FRONTEND) && npx eslint .
+	cd $(FRONTEND) && npx prettier --check .
+
+.PHONY: format
+format: ## Auto-format everything
+	cd $(BACKEND) && .venv/bin/ruff check --fix app tests alembic
+	cd $(BACKEND) && .venv/bin/ruff format app tests alembic
+	cd $(FRONTEND) && npx eslint . --fix
+	cd $(FRONTEND) && npx prettier --write .
+
+.PHONY: check
+check: lint test ## What CI runs
+
+# --- teardown -----------------------------------------------------------
+
+.PHONY: clean
+clean: ## Stop local services (keeps the database volume)
+	docker compose down

@@ -1,0 +1,52 @@
+# Credentials — never commit (RULES.md C7, C10, S2)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+.terraform.lock.hcl
+
+# Python
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Local storage for attachments in dev
+backend/.local_storage/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Coverage / build output
+coverage/
+backend/htmlcov/
+backend/.coverage*
+
+# Node
+frontend/coverage/
+
+# Python build artifacts
+*.egg-info/
+build/
+dist/

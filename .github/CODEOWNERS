@@ -1,0 +1,8 @@
+# Everything needs owner review by default.
+*       @geethavenkatesh
+
+# Infrastructure, pipelines and the rules that govern them get extra scrutiny.
+/infra/                 @geethavenkatesh
+/.github/workflows/     @geethavenkatesh
+/docs/RULES.md          @geethavenkatesh
+/docs/ACCESS.md         @geethavenkatesh
