@@ -6,7 +6,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
-async function request(path, { method = "GET", json, form } = {}) {
+async function request(path, { method = "GET", json, form, withTotal } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -30,7 +30,16 @@ async function request(path, { method = "GET", json, form } = {}) {
     const detail = await response.json().catch(() => ({}));
     throw new Error(detail.detail || `Request failed (${response.status})`);
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  const data = await response.json();
+
+  if (withTotal) {
+    // Paginated endpoints return a plain list plus the full match count in a
+    // header, so callers that don't page still get a usable array.
+    const header = response.headers.get("X-Total-Count");
+    return { items: data, total: header === null ? data.length : Number(header) };
+  }
+  return data;
 }
 
 export const api = {
@@ -62,7 +71,8 @@ export const api = {
   teams: () => request("/teams"),
   agents: () => request("/agents"),
 
-  tickets: (query = "") => request(`/tickets${query}`),
+  /** Returns { items, total } — total is the full match count, not the page. */
+  tickets: (query = "") => request(`/tickets${query}`, { withTotal: true }),
   ticket: (id) => request(`/tickets/${id}`),
 
   createTicket: (form) => request("/tickets", { method: "POST", form }),

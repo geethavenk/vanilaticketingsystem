@@ -78,8 +78,8 @@ need to pause.
 
 ## Current status
 
-Application built and working locally: FastAPI backend (92 tests against real
-Postgres) and React frontend (37 tests, `npm test`). Full lifecycle verified
+Application built and working locally: FastAPI backend (129 tests against real
+Postgres) and React frontend (51 tests, `npm test`). Full lifecycle verified
 end-to-end both over the API and by hand in the browser — raise → triage →
 assign → work → resolve → close, with attachments in both directions.
 
@@ -87,17 +87,18 @@ CI exists (`.github/workflows/ci.yml`: lint, both suites, migrations from
 scratch, both images). Not built yet: `infra/` (Terraform) and the per-cloud
 deploy pipelines — both need cloud access first, see docs/ACCESS.md.
 
-**Two defects block production**, tracked as B1/B2 in docs/GO-LIVE.md:
+Staffing a production install: `python -m app.bootstrap_admin` creates the
+first admin (env vars only, refuses once an admin exists), then
+`PATCH /api/v1/users/{id}/role` grants further staff. Nobody can change their
+own role and the last admin cannot be demoted — a fresh install with zero
+admins can never triage anything, which is why those guards exist.
 
-1. **No way to create an admin in production.** `/auth/register` always makes
-   a customer; `app/seed.py` refuses to run outside `ENVIRONMENT=local`. A
-   fresh deploy therefore has zero admins, nobody can triage, and every ticket
-   sits at `NEW` forever. Needs a bootstrap command plus an admin-only
-   role-grant endpoint.
-2. **`GET /tickets` has no pagination** — it returns every matching row.
+List endpoints are paginated: `limit`/`offset`, capped server-side, total in
+`X-Total-Count`. Use `usePagedTickets` on the frontend rather than calling
+`api.tickets` directly.
 
-Also missing: any notification to the customer on resolution beyond the portal
-status, and a verified database restore.
+Still missing before production: notification to the customer on resolution
+(portal status only), and a verified database restore. See docs/GO-LIVE.md.
 
 When writing frontend tests, resolve reference-data mocks *late* (see `slow()`
 in `AdminTicket.test.jsx`). Instantly-resolved mocks hid a real bug where an

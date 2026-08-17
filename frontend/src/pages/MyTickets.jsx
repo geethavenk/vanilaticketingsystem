@@ -1,19 +1,21 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
-import { Banner, PriorityBadge, StatusBadge } from "../components";
+import { usePagedTickets } from "../lib/usePagedTickets";
+import { Banner, LoadMore, PriorityBadge, StatusBadge } from "../components";
 
 export default function MyTickets() {
-  const [tickets, setTickets] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    // Explicitly "raised by me" — staff have a separate queue view.
-    api.tickets("?raised_by_me=true").then(setTickets).catch(setError);
-  }, []);
+  // Explicitly "raised by me" — staff have a separate queue view.
+  const {
+    items: tickets,
+    total,
+    error,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+  } = usePagedTickets("?raised_by_me=true", "mine");
 
   if (error) return <Banner error={error} />;
-  if (!tickets) return <p className="muted">Loading…</p>;
+  if (loading) return <p className="muted">Loading…</p>;
 
   return (
     <div>
@@ -61,6 +63,14 @@ export default function MyTickets() {
           </tbody>
         </table>
       )}
+
+      <LoadMore
+        shown={tickets.length}
+        total={total}
+        hasMore={hasMore}
+        loading={loadingMore}
+        onLoadMore={loadMore}
+      />
     </div>
   );
 }

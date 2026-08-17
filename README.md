@@ -128,7 +128,7 @@ Seeded logins, local seed data only — password `demo1234` for all three:
 
 ```bash
 make check      # lint + all tests — exactly what CI runs
-make test       # 92 backend + 37 frontend
+make test       # 129 backend + 51 frontend
 make coverage   # backend coverage report
 make lint       # ruff + eslint + prettier
 make format     # auto-fix
@@ -160,10 +160,13 @@ Backend suites:
 | `test_authz.py` | Role and ownership — a customer must never reach another customer's ticket |
 | `test_attachments.py` | Size/type validation, generated storage keys, download access control |
 | `test_storage.py` | Local adapter, factory selection, path-traversal rejection, lazy cloud-SDK imports |
+| `test_users.py` | Who may grant staff roles, and the guards that stop you locking yourself out |
+| `test_bootstrap_admin.py` | Creating the very first admin, and refusing to mint extras |
+| `test_pagination.py` | Page walking, the server-side cap, and counts that respect each caller's filter |
 
-Every module that runs in production is at **100% line coverage** — routers,
-auth dependencies, services, and the local storage adapter. The uncovered
-remainder is `seed.py` (local-only) and the three cloud adapters, which are
+Coverage of the production modules is effectively complete — routers, auth
+dependencies, services, and the local storage adapter. The uncovered remainder
+is `seed.py` (local-only) and the three cloud adapters, which are
 thin SDK wrappers that can't be exercised without real cloud calls (`T3`);
 they're covered by the post-deploy smoke test instead.
 
@@ -207,7 +210,8 @@ explicit confirmation — see the stop-and-confirm list in
 │   │   ├── services/          # ticket state machine, attachment validation
 │   │   ├── storage/           # the ONLY cloud-specific code (local/S3/Blob/GCS)
 │   │   └── seed.py            # local demo data
-│   └── tests/                 # 92 tests — api, lifecycle, authz, attachments, storage
+│   └── tests/                 # 129 tests — api, lifecycle, authz, attachments,
+│                              #   storage, users, bootstrap, pagination
 │
 ├── frontend/                  # React SPA
 │   ├── eslint.config.js
@@ -247,8 +251,7 @@ lifecycle was driven end-to-end twice — once over the API, once by hand
 through the React UI in a browser: ticket raised with an image attachment,
 triaged with a priority and routed to a team, assigned to an agent, worked,
 resolved with a file reply, and closed by the customer, audit trail intact.
-**92 backend tests** pass against real PostgreSQL and **37 frontend tests**
-against the three critical screens; the frontend builds clean and runs with
+**129 backend tests** pass against real PostgreSQL and **51 frontend tests**; the frontend builds clean and runs with
 no console errors.
 
 CI runs on every push and PR: lint (ruff + eslint + prettier), both test

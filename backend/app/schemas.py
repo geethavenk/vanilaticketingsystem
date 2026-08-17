@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
-from app.models import Priority, Status
+from app.models import Priority, Role, Status
 
 
 class ORMModel(BaseModel):
@@ -37,6 +37,14 @@ class UserOut(ORMModel):
 class NamedOut(ORMModel):
     id: int
     name: str
+
+
+class RoleIn(BaseModel):
+    """Granting staff access. `team_id` is optional and only meaningful for
+    agents; omitting it leaves the current team untouched."""
+
+    role: Role
+    team_id: int | None = None
 
 
 # --- tickets ------------------------------------------------------------

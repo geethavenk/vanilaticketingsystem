@@ -4,9 +4,10 @@ What has to be true before this system takes real customer traffic, in what
 order, and how to undo it. Written to be read top to bottom once, then used as
 a checklist on the day.
 
-**Current verdict: not ready.** The application works and is tested, but there
-is no infrastructure, no deploy pipeline, and two defects that would stop the
-support process dead on a fresh production install. Details below.
+**Current verdict: not ready, but the application-side blockers are cleared.**
+B1 and B2 are fixed and verified against a production-shaped database. What
+remains is infrastructure: no Terraform, no deploy pipeline, and no backup
+that has ever been restored.
 
 ---
 
@@ -16,13 +17,13 @@ support process dead on a fresh production install. Details below.
 |---|---|
 | Ticket lifecycle (raise → triage → assign → work → resolve → close) | ✅ Built, tested, verified in a browser |
 | Attachments both directions, access-controlled | ✅ Built and tested |
-| Backend tests | ✅ 92, against real PostgreSQL; 100% line coverage of production modules |
-| Frontend tests | ✅ 37, on the three critical screens |
+| Backend tests | ✅ 129, against real PostgreSQL |
+| Frontend tests | ✅ 51, on the critical screens |
 | CI (lint, tests, migrations, image builds) | ✅ `.github/workflows/ci.yml` |
 | Local + containerised run | ✅ `make setup` / `make up` |
 | Post-deploy smoke test | ✅ `make smoke` |
-| **Admin account in production** | ❌ **No way to create one** — see B1 |
-| **List pagination** | ❌ **Unbounded** — see B2 |
+| Admin account in production | ✅ `python -m app.bootstrap_admin` + role-grant endpoint |
+| List pagination | ✅ `limit`/`offset`, server-capped, `X-Total-Count` |
 | Terraform (AWS / Azure / GCP) | ❌ Not written — needs cloud access |
 | Deploy pipelines per cloud | ❌ Not written — needs cloud access |
 | Customer notification on resolution | ❌ Portal only — see D4 |
@@ -35,34 +36,47 @@ support process dead on a fresh production install. Details below.
 
 These are not "nice before launch". Each one breaks something real.
 
-### B1. There is no way to create an admin in production
+### B1. Admin creation — FIXED
 
-`POST /auth/register` always assigns `role=customer` — deliberately, so a
-stranger can't self-promote (`C5`). `app/seed.py` refuses to run unless
-`ENVIRONMENT=local`. There is no promotion endpoint and no CLI.
+**Was:** `POST /auth/register` always assigns `role=customer` — deliberately,
+so a stranger can't self-promote (`C5`) — and `app/seed.py` refuses to run
+unless `ENVIRONMENT=local`. With no promotion endpoint and no CLI, a fresh
+production deploy had zero admins: nobody could triage, so every ticket would
+sit at `NEW` forever and the whole process was dead on arrival.
 
-**Consequence:** a fresh production deploy has zero admins. Nobody can triage,
-so every ticket sits at `NEW` forever and the whole process is dead on
-arrival. This is the single most important thing to fix.
+**Fixed by** `python -m app.bootstrap_admin`, which creates the first admin
+from `ADMIN_EMAIL`/`ADMIN_NAME`/`ADMIN_PASSWORD` (injected from the secret
+manager for that one command — never passed as arguments, which would land in
+shell history and process listings). It refuses to run once any admin exists,
+so a re-run of a deploy job cannot mint extra privileged accounts, and it
+promotes an existing customer rather than failing if that person already
+signed up.
 
-**Fix:** a one-shot bootstrap command (`python -m app.bootstrap_admin`) that
-creates the first admin from environment variables sourced from the cloud's
-secret manager, refuses to run if an admin already exists, and never accepts a
-password on the command line (it would land in shell history and process
-listings). Plus an admin-only endpoint to grant `agent`/`admin` to an existing
-user, so the first admin can staff the rest of the team. Both need tests
-(`T1` — role changes are exactly the authorization surface that must not
-regress).
+From then on, `PATCH /api/v1/users/{id}/role` lets an admin staff the team.
+Two lockout guards: nobody can change their own role, and the last remaining
+admin cannot be demoted — otherwise you can reach zero admins with no way back
+short of a database edit.
 
-### B2. Ticket lists are unbounded
+Verified end-to-end against a fresh database with migrations but no seed:
+zero admins → bootstrap → admin logs in → customer self-registers → raises a
+ticket → **admin triages it** → admin promotes the customer to agent → agent
+resolves it. 28 tests cover the command and the endpoint.
 
-`GET /tickets` returns every matching row with no `limit`/`offset`. Fine at
-demo volume; at a few thousand tickets the admin queue becomes a slow query
-and a multi-megabyte JSON response, and the browser will struggle.
+### B2. Pagination — FIXED
 
-**Fix:** `limit`/`offset` (or cursor) with a sane default and a hard maximum,
-applied server-side so a client can't ask for everything. Frontend paging on
-the queue and "my tickets" tables.
+**Was:** `GET /tickets` returned every matching row with no `limit`/`offset`.
+Fine at demo volume; at a few thousand tickets the admin queue would become a
+slow query and a multi-megabyte JSON response.
+
+**Fixed by** `limit`/`offset` on `GET /tickets` and `GET /users`, default 50,
+hard maximum 200 enforced server-side — an oversized limit is rejected with a
+422 rather than silently clamped, so a caller knows their request was not
+honoured. The full match count comes back in `X-Total-Count`, so the response
+body stays a plain list. Ordering falls back to `id` after `updated_at`, so
+rows cannot shuffle between pages and be dropped or duplicated.
+
+The queue and "my tickets" tables page 25 at a time with "Showing 25 of 312"
+and a Load more button.
 
 ### B3. No backup, and no restore ever tested
 
@@ -95,7 +109,7 @@ I can't infer these, and guessing wrong means rebuilding infrastructure.
 | D3 | **Real customer traffic, or demo?** | Changes backups, deletion protection, whether §9 gaps are acceptable | — |
 | D4 | **Email the customer on resolution?** | Today they only find out by visiting the portal. For e-commerce support that is a real product gap. Adds a service (SES / Communication Services / SendGrid) and a domain to verify | Yes if D3 is "real" |
 | D5 | **Custom domain?** | Needed for HTTPS on your own hostname; without one you get the cloud's default URL | Fine to skip for a demo |
-| D6 | **Existing GitHub repo, or create one?** | This repo has local commits and no remote | — |
+| ~~D6~~ | ~~GitHub repo~~ | **Resolved** — public repo at `geethavenk/vanilaticketingsystem`, CI green | — |
 | D7 | **Data retention** | Tickets contain customer messages and uploaded files. How long do you keep them, and who may delete them? | Decide before storing real data |
 
 ---
@@ -106,7 +120,7 @@ The four CLI logins from [ACCESS.md](ACCESS.md) — run these yourself, they're
 interactive:
 
 ```bash
-gh auth login
+gh auth login         # ✅ done — geethavenk
 aws configure sso     # or: aws configure
 az login
 gcloud auth login && gcloud auth application-default login
@@ -129,21 +143,22 @@ Phases 0–1 are done. Phases 2 onward are the plan.
 ### Phase 0 — application ready ✅
 
 - [x] Lifecycle works end-to-end, verified in a browser
-- [x] 92 backend + 37 frontend tests green
+- [x] 129 backend + 51 frontend tests green
 - [x] CI runs lint, both suites, migrations from scratch, both images
 - [x] Images build and run; `/health` responds
 
 ### Phase 1 — close the blockers
 
-- [ ] B1 admin bootstrap + role-grant endpoint, with tests
-- [ ] B2 pagination, server-enforced maximum
+- [x] B1 admin bootstrap + role-grant endpoint, with tests
+- [x] B2 pagination, server-enforced maximum
 - [ ] B4 refuse to start with the development `JWT_SECRET` outside local
 - [ ] Decide D1–D7
 
 ### Phase 2 — repository and CI
 
-- [ ] Push to GitHub (D6); protect `main` — require PR and green CI
-- [ ] Confirm CI passes on the remote, not just locally
+- [x] Pushed to GitHub — `geethavenk/vanilaticketingsystem` (public)
+- [x] CI green on the remote: lint, both suites, migrations, both images
+- [ ] Protect `main` — require PR and passing CI before merge
 
 ### Phase 3 — cloud identity (needs approval: IAM change, `S6`)
 
@@ -169,7 +184,9 @@ Phases 0–1 are done. Phases 2 onward are the plan.
       never pasted into chat, `S1`)
 - [ ] Deploy pipeline: build image → push → migrate → roll out
 - [ ] `alembic upgrade head` against the real database
-- [ ] Bootstrap the first admin (B1), password from the secret manager
+- [ ] Bootstrap the first admin:
+      `ADMIN_EMAIL=… ADMIN_NAME=… ADMIN_PASSWORD=… python -m app.bootstrap_admin`
+      with the password injected from the secret manager, never typed
 - [ ] `make smoke BASE="https://<env> --confirm"` — must pass (`T9`)
 - [ ] Check logs are clean and the health check is green
 
@@ -192,7 +209,7 @@ Nothing advances past a red gate.
 
 | Gate | Command | Pass condition |
 |---|---|---|
-| Code | `make check` | lint clean, 92 + 37 tests pass |
+| Code | `make check` | lint clean, 129 + 51 tests pass |
 | Image | `docker build` both | both succeed, `/health` responds |
 | Schema | `alembic upgrade head` | applies from empty, no error |
 | Deployed | `make smoke BASE="<url> --confirm"` | every step and every access check passes |

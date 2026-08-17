@@ -1,5 +1,14 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
+from fastapi.responses import Response as FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +18,7 @@ from app.api.deps import (
     require_admin,
     ticket_or_404,
 )
+from app.api.pagination import Page, paginate, pagination
 from app.db.session import get_db
 from app.models import (
     Attachment,
@@ -69,10 +79,12 @@ def create_ticket(
 
 @router.get("", response_model=list[TicketSummary])
 def list_tickets(
+    response: Response,
     status: str | None = Query(default=None),
     untriaged: bool = Query(default=False),
     mine: bool = Query(default=False),
     raised_by_me: bool = Query(default=False),
+    page: Page = Depends(pagination),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[Ticket]:
@@ -80,8 +92,10 @@ def list_tickets(
 
     `raised_by_me` gives staff their own customer-side view — an admin's
     "My tickets" page should show tickets they raised, not the whole queue.
+
+    Paginated: `limit`/`offset`, with the total in `X-Total-Count`.
     """
-    query = select(Ticket).order_by(Ticket.updated_at.desc())
+    query = select(Ticket).order_by(Ticket.updated_at.desc(), Ticket.id.desc())
 
     if user.role == Role.CUSTOMER or raised_by_me:
         query = query.where(Ticket.requester_id == user.id)
@@ -92,7 +106,7 @@ def list_tickets(
 
     if status:
         query = query.where(Ticket.status == status)
-    return list(db.scalars(query))
+    return paginate(db, query, page, response)
 
 
 @router.get("/{ticket_id}", response_model=TicketDetail)
@@ -212,7 +226,7 @@ def download_attachment(
     attachment_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> Response:
+) -> FileResponse:
     """Served through the API so the same access check applies (C8).
 
     Attachments are never publicly readable from the bucket.
@@ -225,7 +239,7 @@ def download_attachment(
         raise HTTPException(status_code=404, detail="Attachment not found")
 
     data = get_storage().get(attachment.storage_key)
-    return Response(
+    return FileResponse(
         content=data,
         media_type=attachment.content_type,
         headers={

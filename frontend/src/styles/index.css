@@ -351,3 +351,10 @@ tbody tr:last-child td {
   background: #fdecea;
   color: var(--danger);
 }
+
+.load-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
+import { usePagedTickets } from "../lib/usePagedTickets";
 import { useAuth } from "../context/auth";
-import { Banner, PriorityBadge, StatusBadge } from "../components";
+import { Banner, LoadMore, PriorityBadge, StatusBadge } from "../components";
 
 const TABS = [
   { key: "untriaged", label: "Needs triage", query: "?untriaged=true" },
@@ -13,27 +13,19 @@ const TABS = [
 export default function AdminQueue() {
   const { isAdmin } = useAuth();
   const [tab, setTab] = useState(isAdmin ? "untriaged" : "mine");
-  // Data is tagged with the tab it belongs to, so switching tabs shows the
-  // loading state without a synchronous reset — and a slow response for the
-  // previous tab can't paint over the current one.
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [reloadToken, setReloadToken] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    const query = TABS.find((t) => t.key === tab).query;
-    api
-      .tickets(query)
-      .then((tickets) => !cancelled && setData({ tab, tickets }))
-      .catch((err) => !cancelled && setError(err));
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, reloadToken]);
-
-  const tickets = data?.tab === tab ? data.tickets : null;
-  const refresh = useCallback(() => setReloadToken((n) => n + 1), []);
+  // Keyed on the tab: switching starts a fresh list, and a slow response for
+  // the previous tab is discarded rather than painting over the current one.
+  const {
+    items: tickets,
+    total,
+    error,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    refresh,
+  } = usePagedTickets(TABS.find((t) => t.key === tab).query, tab);
 
   return (
     <div>
@@ -58,7 +50,7 @@ export default function AdminQueue() {
 
       <Banner error={error} />
 
-      {!tickets ? (
+      {loading ? (
         <p className="muted">Loading…</p>
       ) : tickets.length === 0 ? (
         <p className="muted">Nothing here.</p>
@@ -98,6 +90,14 @@ export default function AdminQueue() {
           </tbody>
         </table>
       )}
+
+      <LoadMore
+        shown={tickets.length}
+        total={total}
+        hasMore={hasMore}
+        loading={loadingMore}
+        onLoadMore={loadMore}
+      />
     </div>
   );
 }
