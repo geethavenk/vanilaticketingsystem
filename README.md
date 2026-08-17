@@ -233,7 +233,8 @@ explicit confirmation — see the stop-and-confirm list in
     ├── ARCHITECTURE.md        # lifecycle, data model, API, per-cloud infra
     ├── RULES.md               # the hard rules, with citable IDs
     ├── SKILLS.md              # packaged operations (provision/deploy/migrate)
-    └── ACCESS.md              # single-point cloud + GitHub access setup
+    ├── ACCESS.md              # single-point cloud + GitHub access setup
+    └── GO-LIVE.md             # production readiness, blockers, launch sequence
 ```
 
 Root-level governance files: `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`,
@@ -261,6 +262,11 @@ pipelines. Those need cloud access first — see [docs/ACCESS.md](docs/ACCESS.md
 sees status by visiting the portal. Worth deciding before deploy, since email
 would add a service (SES / Communication Services / SendGrid) to the infra.
 
+**Before real traffic:** [docs/GO-LIVE.md](docs/GO-LIVE.md) lists the hard
+blockers (two of them break the support process on a fresh install), the
+decisions needed from you, the launch sequence, and the rollback plan.
+
 Governing docs: [CLAUDE.md](CLAUDE.md),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/RULES.md](docs/RULES.md),
-[docs/SKILLS.md](docs/SKILLS.md), [docs/ACCESS.md](docs/ACCESS.md).
+[docs/SKILLS.md](docs/SKILLS.md), [docs/ACCESS.md](docs/ACCESS.md),
+[docs/GO-LIVE.md](docs/GO-LIVE.md).

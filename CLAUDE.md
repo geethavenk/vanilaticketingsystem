@@ -27,6 +27,9 @@ Actions**. Per-cloud service mapping is in ARCHITECTURE.md §5.
   behavior once built.
 - [docs/ACCESS.md](docs/ACCESS.md) — the single-point access setup (four CLI
   logins on the owner's machine) and what it does and doesn't pre-approve.
+- [docs/GO-LIVE.md](docs/GO-LIVE.md) — production readiness: the hard blockers,
+  the launch sequence, verification gates, and rollback. Read before doing
+  anything deploy-shaped.
 
 ## The one rule that overrides "autonomous mode"
 
@@ -80,11 +83,21 @@ Postgres) and React frontend (37 tests, `npm test`). Full lifecycle verified
 end-to-end both over the API and by hand in the browser — raise → triage →
 assign → work → resolve → close, with attachments in both directions.
 
-Not built yet: `infra/` (Terraform for the three clouds) and
-`.github/workflows/`. Both need cloud access first — see docs/ACCESS.md.
+CI exists (`.github/workflows/ci.yml`: lint, both suites, migrations from
+scratch, both images). Not built yet: `infra/` (Terraform) and the per-cloud
+deploy pipelines — both need cloud access first, see docs/ACCESS.md.
 
-Gap worth knowing: no notification to the customer on resolution beyond the
-portal status.
+**Two defects block production**, tracked as B1/B2 in docs/GO-LIVE.md:
+
+1. **No way to create an admin in production.** `/auth/register` always makes
+   a customer; `app/seed.py` refuses to run outside `ENVIRONMENT=local`. A
+   fresh deploy therefore has zero admins, nobody can triage, and every ticket
+   sits at `NEW` forever. Needs a bootstrap command plus an admin-only
+   role-grant endpoint.
+2. **`GET /tickets` has no pagination** — it returns every matching row.
+
+Also missing: any notification to the customer on resolution beyond the portal
+status, and a verified database restore.
 
 When writing frontend tests, resolve reference-data mocks *late* (see `slow()`
 in `AdminTicket.test.jsx`). Instantly-resolved mocks hid a real bug where an
