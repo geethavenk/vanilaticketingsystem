@@ -46,6 +46,19 @@ run-api: ## Run the API on :8000
 run-web: ## Run the frontend on :5173
 	cd $(FRONTEND) && npm run dev
 
+.PHONY: up
+up: ## Run the whole stack in containers (:8080 web, :8000 api)
+	docker compose --profile full up --build -d
+	@echo "web → http://localhost:8080   api → http://localhost:8000/docs"
+
+.PHONY: down
+down: ## Stop the containerised stack
+	docker compose --profile full down
+
+.PHONY: smoke
+smoke: ## End-to-end check against a running environment (BASE=... for remote)
+	$(VENV)/python scripts/smoke_test.py $(BASE)
+
 # --- quality ------------------------------------------------------------
 
 .PHONY: test

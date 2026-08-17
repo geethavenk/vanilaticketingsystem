@@ -4,10 +4,14 @@ Drives a real ticket through the whole process — raise, triage, assign, work,
 resolve, close — then checks the access rules hold. Run after every deploy
 (RULES.md T9); it is not a substitute for the unit suites.
 
-    python scripts/smoke_test.py [base_url]
+    python scripts/smoke_test.py                      # localhost
+    python scripts/smoke_test.py https://dev.example.com --confirm
 
-Requires the demo users to exist (`make seed`). Never point it at an
-environment holding real customer data (T7).
+This test WRITES: it registers a user and creates tickets. Anything other
+than localhost therefore needs --confirm, so it can't be pointed at an
+environment holding real customer data by accident (RULES.md T7).
+
+Requires the demo users to exist (`make seed`).
 """
 
 import os
@@ -15,9 +19,23 @@ import sys
 
 import httpx
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else os.getenv("SMOKE_BASE_URL", "http://localhost:8000")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "host.docker.internal")
+
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+flags = {a for a in sys.argv[1:] if a.startswith("--")}
+
+BASE = (args[0] if args else os.getenv("SMOKE_BASE_URL", "http://localhost:8000")).rstrip("/")
 API = f"{BASE}/api/v1"
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+
+if not any(h in BASE for h in LOCAL_HOSTS) and "--confirm" not in flags:
+    sys.exit(
+        f"Refusing to run against {BASE} without --confirm.\n"
+        "This test creates users and tickets. Only point it at an environment\n"
+        "whose data is disposable (RULES.md T7)."
+    )
+
+print(f"Smoke test target: {BASE}\n")
 
 c = httpx.Client(base_url=API, timeout=30)
 failures = []

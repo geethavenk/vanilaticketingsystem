@@ -94,7 +94,15 @@ make run-api    # → http://localhost:8000   (API docs at /docs)
 make run-web    # → http://localhost:5173   (separate terminal)
 ```
 
-`make help` lists every target. The equivalent by hand:
+Or run the whole thing in containers, using the same images CI builds:
+
+```bash
+make up         # → web http://localhost:8080, api http://localhost:8000
+make smoke      # drive a ticket through the whole process
+make down
+```
+
+`make help` lists every target. The by-hand equivalent of `make setup`:
 
 ```bash
 docker compose up -d
@@ -131,11 +139,17 @@ cd backend && pytest tests/test_lifecycle.py -v   # ticket state machine
 cd frontend && npm test -- AdminTicket            # one frontend file
 ```
 
-After a deploy, drive a real ticket through the whole process:
+After a deploy, drive a real ticket through the whole process — raise, triage,
+assign, work, resolve, close — then assert the access rules hold:
 
 ```bash
-python scripts/smoke_test.py https://your-environment.example.com
+make smoke                                    # localhost
+make smoke BASE="https://dev.example.com --confirm"
 ```
+
+It **writes data** (registers a user, creates tickets), so any non-localhost
+target requires `--confirm`. Never point it at an environment holding real
+customer data (`T7`).
 
 Backend suites:
 
