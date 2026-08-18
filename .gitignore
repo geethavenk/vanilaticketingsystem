@@ -11,6 +11,8 @@ service-account*.json
 # Terraform
 *.tfstate
 *.tfstate.*
+tfplan
+*.tfplan
 *.tfvars
 !*.tfvars.example
 .terraform/

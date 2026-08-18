@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored.
+# Identifiers only — no credentials (RULES.md S2).
+
+github_repo = "geethavenk/vanilaticketingsystem"
+alert_email = ""          # where budget alerts go; you must confirm the email
+
+# Defaults are fine unless you want to change them:
+# project             = "ticketing"
+# environment         = "dev"
+# region              = "eu-central-1"
+# profile             = "personal"
+# monthly_budget_usd  = 10
+# create_oidc_provider = true
