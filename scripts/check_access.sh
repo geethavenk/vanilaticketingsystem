@@ -80,13 +80,20 @@ check_cloud() { [[ "${PRIMARY_CLOUD:-}" == "$1" ]] && echo required || echo opti
 echo
 echo "AWS ($(check_cloud aws))"
 if command -v aws >/dev/null 2>&1; then
-  live=$(aws sts get-caller-identity --query Account --output text 2>/dev/null)
+  # Honour AWS_PROFILE from the file — credentials often live in a named
+  # profile rather than the default.
+  aws_args=()
+  [[ -n "${AWS_PROFILE:-}" ]] && aws_args=(--profile "$AWS_PROFILE")
+  live=$(aws "${aws_args[@]}" sts get-caller-identity --query Account --output text 2>/dev/null)
   if [[ -z "$live" ]]; then
     amber "not logged in — run: aws configure sso"
   elif [[ -z "${AWS_ACCOUNT_ID:-}" ]]; then
     amber "logged into account $live, but AWS_ACCOUNT_ID is empty"
   elif [[ "$live" == "${AWS_ACCOUNT_ID}" ]]; then
-    green "account         $live matches"
+    green "account         $live matches${AWS_PROFILE:+ (profile: $AWS_PROFILE)}"
+    arn=$(aws "${aws_args[@]}" sts get-caller-identity --query Arn --output text 2>/dev/null)
+    [[ "$arn" == *AdministratorAccess* ]] && \
+      amber "you are AdministratorAccess — fine for setup, but the deploy role must be scoped (I5)"
   else
     red "MISMATCH: logged into $live, file says ${AWS_ACCOUNT_ID}"
   fi
