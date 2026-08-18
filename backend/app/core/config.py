@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Directory holding the built frontend. Set in the combined image; empty
+    # in local development, where Vite serves the frontend separately.
+    static_dir: str = ""
+
     @property
     def is_local(self) -> bool:
         return self.environment.strip().lower() == "local"

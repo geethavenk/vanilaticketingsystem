@@ -85,3 +85,28 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_id     = aws_secretsmanager_secret.jwt.id
   secret_string = random_password.jwt.result
 }
+
+# ---------------------------------------------------------------------------
+# First admin
+#
+# Generated, never typed. The entrypoint uses it once on the first boot of a
+# fresh database; after that bootstrap_admin refuses. Retrieve it with:
+#
+#   aws secretsmanager get-secret-value \
+#     --secret-id ticketing-dev/admin-password --query SecretString --output text
+# ---------------------------------------------------------------------------
+
+resource "random_password" "admin" {
+  length  = 24
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "admin_password" {
+  name                    = "${local.name}/admin-password"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "admin_password" {
+  secret_id     = aws_secretsmanager_secret.admin_password.id
+  secret_string = random_password.admin.result
+}

@@ -47,13 +47,16 @@ resource "aws_apprunner_service" "main" {
           STORAGE_BACKEND = "s3"
           STORAGE_BUCKET  = aws_s3_bucket.attachments.id
           AWS_REGION      = var.region
+          ADMIN_EMAIL     = var.admin_email
+          ADMIN_NAME      = var.admin_name
         }
 
         # Resolved by App Runner using the instance role, outside the VPC —
         # which is why no Secrets Manager interface endpoint is needed.
         runtime_environment_secrets = {
-          DATABASE_URL = aws_secretsmanager_secret.database_url.arn
-          JWT_SECRET   = aws_secretsmanager_secret.jwt.arn
+          DATABASE_URL   = aws_secretsmanager_secret.database_url.arn
+          JWT_SECRET     = aws_secretsmanager_secret.jwt.arn
+          ADMIN_PASSWORD = aws_secretsmanager_secret.admin_password.arn
         }
       }
     }

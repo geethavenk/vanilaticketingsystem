@@ -52,3 +52,14 @@ variable "log_retention_days" {
   type        = number
   default     = 1
 }
+
+variable "admin_email" {
+  description = "Address that becomes the first admin. Identity only — the password is generated into Secrets Manager."
+  type        = string
+  default     = ""
+}
+
+variable "admin_name" {
+  type    = string
+  default = "Administrator"
+}
