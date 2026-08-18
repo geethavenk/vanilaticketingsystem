@@ -45,6 +45,22 @@ echo "Destroying…"
 ( cd "$ENV_DIR" && terraform destroy -auto-approve -no-color -input=false ) | tail -5
 destroy_status=$?
 
+# App Runner creates its own log groups, named with the service ID, so
+# Terraform never knows about them and `destroy` leaves them behind. They are
+# tiny, but they accumulate a fresh pair on every rebuild and default to
+# never expiring.
+orphans=$(aws logs describe-log-groups --region "$REGION" \
+  --log-group-name-prefix "/aws/apprunner/$PROJECT" \
+  --query 'logGroups[].logGroupName' --output text 2>/dev/null)
+if [[ -n "$orphans" ]]; then
+  echo
+  echo "Removing log groups App Runner created outside Terraform:"
+  for lg in $orphans; do
+    aws logs delete-log-group --region "$REGION" --log-group-name "$lg" 2>/dev/null \
+      && echo "  removed $lg"
+  done
+fi
+
 echo
 echo "─── Checking for anything still billable ───────────────────────────────"
 
@@ -71,6 +87,9 @@ n=$(count "aws ec2 describe-addresses --region $REGION --query 'Addresses[?Assoc
 
 n=$(count "aws ecr describe-repositories --region $REGION --query 'repositories[?starts_with(repositoryName,\`$PROJECT\`)].repositoryName' --output text")
 [[ "$n" == "0" ]] && report "ECR repositories" "none" || flag "ECR repositories" "$n (images bill per GB)"
+
+n=$(count "aws logs describe-log-groups --region $REGION --log-group-name-prefix /aws/apprunner/$PROJECT --query 'logGroups[].logGroupName' --output text")
+[[ "$n" == "0" ]] && report "Log groups" "none" || flag "Log groups" "$n"
 
 buckets=$(aws s3api list-buckets --query "Buckets[?starts_with(Name,\`$PROJECT-attachments\`)].Name" --output text 2>/dev/null)
 [[ -z "$buckets" ]] && report "Attachment buckets" "none" || flag "Attachment buckets" "$buckets"

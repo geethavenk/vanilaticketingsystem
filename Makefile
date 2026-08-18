@@ -75,6 +75,16 @@ aws-plan: ## Show what would change in AWS (creates nothing)
 aws-up: ## Apply the reviewed plan (asks Terraform to confirm)
 	cd $(TF_ENV) && terraform apply tfplan
 
+.PHONY: aws-password
+aws-password: ## Copy the admin password to the clipboard (never printed)
+	@aws secretsmanager get-secret-value \
+		--secret-id $(or $(PROJECT_NAME),ticketing)-$(or $(ENVIRONMENT),dev)/admin-password \
+		--region $(or $(AWS_REGION),eu-central-1) \
+		--profile $(or $(AWS_PROFILE),personal) \
+		--query SecretString --output text | tr -d '\n' | pbcopy \
+		&& echo "Admin password copied to clipboard. Paste it into the login form." \
+		|| echo "Could not read the secret — is the environment deployed?"
+
 .PHONY: aws-status
 aws-status: ## What's running in AWS and roughly what it costs
 	@bash scripts/aws_status.sh

@@ -93,10 +93,6 @@ resource "aws_apprunner_service" "main" {
   depends_on = [aws_db_instance.main]
 }
 
-# App Runner creates its own log groups. Declaring them keeps retention short
-# and, more usefully, means `terraform destroy` takes them with it instead of
-# leaving them behind.
-resource "aws_cloudwatch_log_group" "service" {
-  name              = "/aws/apprunner/${local.name}/service"
-  retention_in_days = var.log_retention_days
-}
+# NOTE: App Runner creates its own log groups, named with the service ID —
+# which does not exist until the service does, so Terraform cannot declare
+# them. `make aws-down` deletes them explicitly after destroying.
