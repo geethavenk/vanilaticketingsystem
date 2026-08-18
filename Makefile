@@ -63,6 +63,34 @@ access-check: ## Read-only: does .env.access match the accounts you're logged in
 smoke: ## End-to-end check against a running environment (BASE=... for remote)
 	$(VENV)/python scripts/smoke_test.py $(BASE)
 
+# --- aws ----------------------------------------------------------------
+
+TF_ENV := infra/aws/envs/dev
+
+.PHONY: aws-plan
+aws-plan: ## Show what would change in AWS (creates nothing)
+	cd $(TF_ENV) && terraform plan -input=false -out=tfplan
+
+.PHONY: aws-up
+aws-up: ## Apply the reviewed plan (asks Terraform to confirm)
+	cd $(TF_ENV) && terraform apply tfplan
+
+.PHONY: aws-status
+aws-status: ## What's running in AWS and roughly what it costs
+	@bash scripts/aws_status.sh
+
+.PHONY: aws-pause
+aws-pause: ## Stop compute charges, keep everything configured
+	@bash scripts/aws_pause.sh pause
+
+.PHONY: aws-resume
+aws-resume: ## Start it again after aws-pause
+	@bash scripts/aws_pause.sh resume
+
+.PHONY: aws-down
+aws-down: ## Destroy the environment, then verify nothing still bills
+	@bash scripts/aws_down.sh
+
 # --- quality ------------------------------------------------------------
 
 .PHONY: test

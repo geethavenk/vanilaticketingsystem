@@ -13,6 +13,7 @@ service-account*.json
 *.tfstate.*
 tfplan
 *.tfplan
+backend.hcl
 *.tfvars
 !*.tfvars.example
 .terraform/

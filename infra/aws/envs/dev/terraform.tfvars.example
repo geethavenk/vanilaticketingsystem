@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars. Gitignored. Identifiers only, no secrets.
+
+profile = "personal"   # omit in CI, which assumes the deploy role
+
+# Empty on the first apply — no image exists in ECR yet. Set to the pushed
+# tag (a commit SHA is ideal) on the second apply to create App Runner.
+image_tag = ""

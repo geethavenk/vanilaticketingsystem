@@ -1,0 +1,4 @@
+# Copy to backend.hcl (gitignored) and set your state bucket:
+#   terraform init -backend-config=backend.hcl
+# The name is printed by the bootstrap layer's `state_bucket` output.
+bucket = "ticketing-dev-tfstate-<your-account-id>"
