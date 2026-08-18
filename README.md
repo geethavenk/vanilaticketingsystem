@@ -180,8 +180,9 @@ through the adapter interface, so `pytest` passes offline. Anything that
 genuinely needs a cloud lives in the post-deploy smoke test instead. Testing
 rules are in [docs/RULES.md](docs/RULES.md) under "Hard rules — testing".
 
-**Deploying to a cloud:** see [docs/ACCESS.md](docs/ACCESS.md) for the one-time
-access setup, then [docs/SKILLS.md](docs/SKILLS.md) for the `provision-<cloud>`
+**Deploying to a cloud:** fill in `.env.access` (from `.env.access.example`)
+and run `make access-check` — read-only, it confirms which accounts are live.
+See [docs/ACCESS.md](docs/ACCESS.md) for the one-time access setup, then [docs/SKILLS.md](docs/SKILLS.md) for the `provision-<cloud>`
 and `deploy-<cloud>` operations. Note that `terraform apply` always requires
 explicit confirmation — see the stop-and-confirm list in
 [docs/RULES.md](docs/RULES.md).

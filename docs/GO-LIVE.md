@@ -126,10 +126,17 @@ az login
 gcloud auth login && gcloud auth application-default login
 ```
 
-Then I'll verify with read-only identity checks (`gh auth status`,
-`aws sts get-caller-identity`, `az account show`, `gcloud auth list`) and tell
-you exactly which account, subscription and project I'm seeing **before**
-anything is created (`S8`).
+Then fill in `.env.access` (copy it from `.env.access.example`) with the
+account, region and project to target, and run:
+
+```bash
+make access-check
+```
+
+That is read-only. It tells you exactly which account, subscription and
+project is live, flags any mismatch against what you typed, and refuses to
+run if the file contains anything credential-shaped. Nothing is created
+until you approve a plan (`S8`).
 
 Nothing here costs money. Cost starts at the first `terraform apply`, which
 needs your explicit go-ahead (`D1` in RULES).

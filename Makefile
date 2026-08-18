@@ -55,6 +55,10 @@ up: ## Run the whole stack in containers (:8080 web, :8000 api)
 down: ## Stop the containerised stack
 	docker compose --profile full down
 
+.PHONY: access-check
+access-check: ## Read-only: does .env.access match the accounts you're logged into?
+	@bash scripts/check_access.sh
+
 .PHONY: smoke
 smoke: ## End-to-end check against a running environment (BASE=... for remote)
 	$(VENV)/python scripts/smoke_test.py $(BASE)

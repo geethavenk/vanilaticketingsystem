@@ -45,6 +45,24 @@ subscription, and project I'm seeing. If any of them points somewhere you
 didn't expect, that's the moment to catch it — before any infrastructure
 exists.
 
+## Telling me which account to use
+
+The CLI logins say *who* you are. `.env.access` says *where* to build —
+account, region, project — so a deploy lands where you intended:
+
+```bash
+cp .env.access.example .env.access   # fill in the blanks
+make access-check                    # read-only, changes nothing
+```
+
+`.env.access` is gitignored and must never be committed; the `.example` is the
+only version-controlled copy. **It holds identifiers, never credentials** —
+no passwords, access keys, service-account JSON or connection strings. Those
+stay in each cloud's secret manager (`S1`, `S2`). `make access-check` refuses
+to run if it spots a credential-shaped value, and compares what you typed
+against the account you are actually logged into — catching the "deployed to
+the wrong account" mistake before anything is created (`S8`).
+
 ## What I can then do without asking again
 
 Everything routine, per [RULES.md](RULES.md): write app code and
