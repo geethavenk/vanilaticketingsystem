@@ -15,18 +15,7 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import Category, Role, Team, User
-
-CATEGORIES = [
-    "Order issue",
-    "Payment",
-    "Delivery / shipping",
-    "Returns & refunds",
-    "Account",
-    "Product question",
-    "Other",
-]
-
-TEAMS = ["Orders", "Payments", "Logistics", "Returns", "Support"]
+from app.reference_data import CATEGORIES, TEAMS
 
 DEMO_USERS = [
     ("customer@example.com", "Casey Customer", Role.CUSTOMER, "demo1234", None),
