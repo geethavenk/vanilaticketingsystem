@@ -4,10 +4,10 @@ What has to be true before this system takes real customer traffic, in what
 order, and how to undo it. Written to be read top to bottom once, then used as
 a checklist on the day.
 
-**Current verdict: not ready, but the application-side blockers are cleared.**
-B1 and B2 are fixed and verified against a production-shaped database. What
-remains is infrastructure: no Terraform, no deploy pipeline, and no backup
-that has ever been restored.
+**Current verdict: the application-side blockers are cleared.** B1, B2 and B4
+are fixed and verified — B1 against a production-shaped database, B4 against a
+real container. What remains is infrastructure: no Terraform, no deploy
+pipeline, and no backup that has ever been restored (B3).
 
 ---
 
@@ -17,7 +17,7 @@ that has ever been restored.
 |---|---|
 | Ticket lifecycle (raise → triage → assign → work → resolve → close) | ✅ Built, tested, verified in a browser |
 | Attachments both directions, access-controlled | ✅ Built and tested |
-| Backend tests | ✅ 129, against real PostgreSQL |
+| Backend tests | ✅ 141, against real PostgreSQL |
 | Frontend tests | ✅ 51, on the critical screens |
 | CI (lint, tests, migrations, image builds) | ✅ `.github/workflows/ci.yml` |
 | Local + containerised run | ✅ `make setup` / `make up` |
@@ -88,13 +88,24 @@ a retention period, then **actually restore into a scratch instance once** and
 confirm the ticket data comes back. Rule `D9` — know the rollback before you
 need it.
 
-### B4. Secrets are still local-only
+### B4. Development defaults in a deployment — FIXED
 
-`JWT_SECRET` currently has a development default in `app/core/config.py`, and
-the compose file carries an obvious placeholder. Production must inject a
-generated value from the cloud's secret manager, and the app should refuse to
-start with the development default when `ENVIRONMENT != local` — a silent
-fallback to a known signing key would let anyone mint valid tokens.
+**Was:** `JWT_SECRET` had a development default that a deployment would
+silently inherit. That fails *open* — the instance looks perfectly healthy
+while anyone who has read this public repo can mint a valid token for any
+user, including an admin.
+
+**Fixed by** `Settings.check_deployable()`, run at import. With
+`ENVIRONMENT` set to anything but `local`, the app refuses to start if the
+JWT secret is still the development default or shorter than 32 characters, or
+if storage is still `local` (attachments would go to the container filesystem
+and vanish on restart). All problems are reported at once, so one restart
+tells you everything.
+
+Deliberately not a pydantic validator: a `ValidationError` echoes the whole
+input dict into the traceback, which put `DATABASE_URL` — password included —
+into the container logs on every failed boot. Verified with a real-looking
+password that it no longer appears anywhere in the output (`S3`).
 
 ---
 
@@ -150,7 +161,7 @@ Phases 0–1 are done. Phases 2 onward are the plan.
 ### Phase 0 — application ready ✅
 
 - [x] Lifecycle works end-to-end, verified in a browser
-- [x] 129 backend + 51 frontend tests green
+- [x] 141 backend + 51 frontend tests green
 - [x] CI runs lint, both suites, migrations from scratch, both images
 - [x] Images build and run; `/health` responds
 
@@ -158,7 +169,7 @@ Phases 0–1 are done. Phases 2 onward are the plan.
 
 - [x] B1 admin bootstrap + role-grant endpoint, with tests
 - [x] B2 pagination, server-enforced maximum
-- [ ] B4 refuse to start with the development `JWT_SECRET` outside local
+- [x] B4 refuse to start with development defaults outside local
 - [ ] Decide D1–D7
 
 ### Phase 2 — repository and CI
@@ -216,7 +227,7 @@ Nothing advances past a red gate.
 
 | Gate | Command | Pass condition |
 |---|---|---|
-| Code | `make check` | lint clean, 129 + 51 tests pass |
+| Code | `make check` | lint clean, 141 + 51 tests pass |
 | Image | `docker build` both | both succeed, `/health` responds |
 | Schema | `alembic upgrade head` | applies from empty, no error |
 | Deployed | `make smoke BASE="<url> --confirm"` | every step and every access check passes |
